@@ -74,6 +74,14 @@ body.clean .dock *,body.clean .menu *,body.clean .hud *,body.clean #labels *{poi
 .showq{position:fixed;z-index:6;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));width:44px;height:44px;border-radius:50%;display:none;place-items:center;color:var(--ink);opacity:.5;cursor:pointer}
 .showq:hover,.showq:focus-visible{opacity:1}
 body.clean .showq{display:grid}
+.minitl{position:fixed;z-index:6;left:10px;bottom:calc(10px + env(safe-area-inset-bottom));display:none;align-items:center;gap:2px;padding:3px 8px 3px 3px;border-radius:22px;opacity:.45;transition:opacity .25s;width:min(250px,calc(100vw - 80px))}
+.minitl:hover,.minitl:focus-within,.minitl.lit{opacity:.95}
+body.clean .minitl.ok{display:flex}
+.minitl button{width:36px;height:36px;flex:none;border:0;background:none;color:var(--ink);display:grid;place-items:center;border-radius:50%;cursor:pointer}
+.minitl button:focus-visible{outline:2px solid var(--cy,#6fe3ff)}
+.minitl input{flex:1;min-width:60px;height:28px;margin:0 4px;accent-color:#6fe3ff}
+.minitl .md{font:600 11px "Chakra Petch",sans-serif;color:var(--ink2);white-space:nowrap;min-width:38px;text-align:right}
+.menu .dd{max-height:calc(100dvh - 180px);overflow-y:auto;overscroll-behavior:contain}
 .hud .d{display:flex;align-items:center;gap:6px}
 .mini{margin-left:auto;min-width:28px;height:24px;border-radius:7px;border:1px solid rgba(120,180,255,.28);background:rgba(10,20,40,.6);color:var(--ink2);font:600 13px "Chakra Petch",sans-serif;padding:0 6px;cursor:pointer}
 .hud.min .n,.hud.min .feel{display:none}
@@ -143,6 +151,8 @@ td:last-child{text-align:right;white-space:nowrap}
 .lbl{position:absolute;left:0;top:0;padding:3px 9px;border-radius:999px;border:1px solid rgba(79,230,255,.45);background:rgba(4,12,24,.75);font:600 12px "Chakra Petch",sans-serif;color:var(--ink);white-space:nowrap;min-height:28px;will-change:transform;z-index:2}
 .lbl.on{border-color:var(--am);color:var(--am);box-shadow:0 0 14px rgba(255,179,71,.45)}
 .lbl.hide{display:none}
+.lbl.sm{font-size:11px;padding:2px 8px;min-height:24px}
+#lblLines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}#lblLines line{stroke:rgba(79,230,255,.55);stroke-width:1}#lblLines circle{fill:#4fe6ff}#lblLines .on line{stroke:rgba(255,179,71,.8)}#lblLines .on circle{fill:#ffb347}
 #labels{position:absolute;inset:0;pointer-events:none}#labels .lbl{pointer-events:auto}
 #nogl{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:24px;color:var(--ink2)}
 /* unfolded inner screen and tablets: roomier boxes */
@@ -178,7 +188,7 @@ textarea{min-height:80px;resize:vertical}
 <body>
 <div id="stage" aria-label="3D health aurora. Drag to rotate, pinch to zoom.">
   <div id="nogl">The 3D view couldn't start on this device. Your numbers and explanations are still in the boxes below.</div>
-  <div id="labels"></div>
+  <div id="labels"><svg id="lblLines" aria-hidden="true"></svg></div>
 </div>
 <div class="ovl hud box" aria-live="polite">
   <div class="d"><span id="hDate">Loading</span><button class="mini" id="hudMin" type="button" aria-expanded="true" aria-label="Collapse the energy panel">&#8211;</button></div>
@@ -232,6 +242,7 @@ textarea{min-height:80px;resize:vertical}
   </div>
 </div>
 
+<div class="box minitl" id="mini" role="group" aria-label="Timeline controls"><button id="mPlay" type="button" aria-label="Play"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor"><path id="mPlayIc" d="M7 5l12 7-12 7z"/></svg></button><input type="range" id="mScrub" min="0" max="0" step="0.001" value="0" aria-label="Slide between days"><span class="md" id="mDay"></span><button id="mFwd" type="button" aria-label="Skip ahead" title="Skip ahead"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor"><path d="M4 6l8 6-8 6zM12 6l8 6-8 6z"/></svg></button></div>
 <button class="box showq" id="showQuick" type="button" aria-label="Show menus" title="Show menus"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
 
 <div class="foltip box" id="folTip" aria-live="polite" hidden></div>
@@ -570,15 +581,17 @@ function blendP(a,b,u){if(!b||u<=0)return a;if(!a||u>=1)return b;const L=(x,y)=>
   o.energy=a.energy!=null&&b.energy!=null?L(a.energy,b.energy):n.energy;
   o.sleep=a.sleep&&b.sleep?Object.fromEntries(Object.keys(a.sleep).map(k=>[k,L(a.sleep[k],b.sleep[k])])):n.sleep;return o}
 function syncScrub(){const r=$("scrub"),n=S.order.length;r.max=Math.max(0,n-1);r.disabled=n<2;if(S.pos==null)S.pos=Math.max(0,S.order.indexOf(S.cur));r.value=S.pos;
-  const i=clamp(Math.round(S.pos),0,n-1),k=S.order[i];$("scrubLbl").textContent=k?(Math.abs(S.pos-i)<.02?dLabel(k):"\u2192 "+dLabel(S.order[S.pos>i?i+1:i]||k)):""}
+  {const m=$("mScrub");if(m){m.max=r.max;m.value=S.pos;$("mini").classList.toggle("ok",n>=2)}}
+  const i=clamp(Math.round(S.pos),0,n-1),k=S.order[i];if($("mDay"))$("mDay").textContent=k?dLabel(k).replace(/,.*$/,"").slice(0,3)+" "+dateObj(k).getDate():"";$("scrubLbl").textContent=k?(Math.abs(S.pos-i)<.02?dLabel(k):"\u2192 "+dLabel(S.order[S.pos>i?i+1:i]||k)):""}
 function setPos(pos){const n=S.order.length;if(!n)return;pos=clamp(pos,0,n-1);S.pos=pos;const i=Math.floor(pos),u=pos-i,near=S.order[Math.round(pos)];
   if(near!==S.cur){S.cur=near;render()}
   const pa=derive(S.days[S.order[i]]).p,pb=i+1<n?derive(S.days[S.order[i+1]]).p:null;const P=blendP(pa,pb,u);HV.params=P;HV.fns.forEach(f=>f(P));syncScrub()}
 let snapRaf=0;function easeTo(target,ms,done){cancelAnimationFrame(snapRaf);const from=S.pos,t0=performance.now();
   const f=now=>{const k=Math.min(1,(now-t0)/ms),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;setPos(from+(target-from)*e);if(k<1)snapRaf=requestAnimationFrame(f);else done&&done()};snapRaf=requestAnimationFrame(f)}
-$("scrub").addEventListener("pointerdown",()=>{if(S.playing)stopPlay(false);S.scrubbing=true;cancelAnimationFrame(snapRaf)});
-$("scrub").addEventListener("input",e=>{if(S.playing)stopPlay(false);S.scrubbing=true;cancelAnimationFrame(snapRaf);setPos(Number(e.target.value))});
-$("scrub").addEventListener("change",()=>{const t=Math.round(S.pos);easeTo(t,Math.abs(t-S.pos)*1400+200,()=>{S.scrubbing=false;setPos(t)})});
+["scrub","mScrub"].forEach(id=>{
+$(id).addEventListener("pointerdown",()=>{if(S.playing)stopPlay(false);S.scrubbing=true;cancelAnimationFrame(snapRaf)});
+$(id).addEventListener("input",e=>{if(S.playing)stopPlay(false);S.scrubbing=true;cancelAnimationFrame(snapRaf);setPos(Number(e.target.value))});
+$(id).addEventListener("change",()=>{const t=Math.round(S.pos);easeTo(t,Math.abs(t-S.pos)*1400+200,()=>{S.scrubbing=false;setPos(t)})})});
 /* Play: glide slowly to each day, then hold while its chords play through and land home */
 const HOLD=14000,GLIDE=4500,LAND=9.5,SPEEDS=[.5,.75,1,1.5,2];
 let pSpd=(()=>{try{const v=Number(localStorage.getItem("hv-speed"));return SPEEDS.includes(v)?v:1}catch(e){return 1}})();
@@ -601,12 +614,17 @@ const dockLbl=on=>{$("dockMin").innerHTML=on?"&#9652; more":"&#9662; hide";$("do
 $("hudMin").onclick=()=>setMin(hudEl,$("hudMin"),!hudEl.classList.contains("min"),"hv-hudmin",hudLbl);
 $("dockMin").onclick=()=>setMin(dockEl,$("dockMin"),!dockEl.classList.contains("min"),"hv-dockmin",dockLbl);
 try{if(localStorage.getItem("hv-hudmin")!=="0")setMin(hudEl,$("hudMin"),true,"hv-hudmin",hudLbl);if(localStorage.getItem("hv-dockmin")!=="0")setMin(dockEl,$("dockMin"),true,"hv-dockmin",dockLbl)}catch(e){}
-function stopPlay(snap){if(!S.playing)return;cancelAnimationFrame(S.playing.raf);S.playing=null;$("playBtn").textContent="Play";if(HV.cadence)HV.cadence(0);
+function miniPlay(on){$("mPlayIc").setAttribute("d",on?"M6 5h4v14H6zM14 5h4v14h-4z":"M7 5l12 7-12 7z");$("mPlay").setAttribute("aria-label",on?"Pause":"Play")}
+$("mPlay").onclick=()=>$("playBtn").click();
+/* skip ahead: while playing, cut the current day's hold short (or finish the glide); paused, step one day */
+$("mFwd").onclick=()=>{const pl=S.playing;if(pl){if(pl.phase==="hold"){pl.u=HOLD}else{pl.u=GLIDE}return}if(Math.round(S.pos)<S.order.length-1){cancelAnimationFrame(snapRaf);const t=Math.round(S.pos)+1;easeTo(t,900,()=>{S.scrubbing=false;setPos(t)})}};
+{let lt=0;$("mini").addEventListener("pointerdown",()=>{$("mini").classList.add("lit");clearTimeout(lt);lt=setTimeout(()=>$("mini").classList.remove("lit"),3500)})}
+function stopPlay(snap){if(!S.playing)return;cancelAnimationFrame(S.playing.raf);S.playing=null;$("playBtn").textContent="Play";miniPlay(false);if(HV.cadence)HV.cadence(0);
   if(snap!==false){const t=Math.round(S.pos);easeTo(t,600,()=>{S.scrubbing=false})}}
 $("playBtn").onclick=()=>{if(S.playing){stopPlay();return}if(S.order.length<2)return;
   let start=Math.round(S.pos||0);if(start>=S.order.length-1)start=0;cancelAnimationFrame(snapRaf);S.scrubbing=true;
   const land=()=>{if(HV.cadence)HV.cadence(LAND/pSpd)};
-  const pl=S.playing={i:start,phase:"hold",u:0,last:performance.now(),raf:0};$("playBtn").textContent="Pause";setPos(start);land();
+  const pl=S.playing={i:start,phase:"hold",u:0,last:performance.now(),raf:0};$("playBtn").textContent="Pause";miniPlay(true);setPos(start);land();
   const f=now=>{if(S.playing!==pl)return;const dt=Math.min(250,now-pl.last)*pSpd;pl.last=now;pl.u+=dt;
     if(pl.phase==="hold"){if(pl.u>=HOLD){if(pl.i>=S.order.length-1){stopPlay();return}pl.phase="glide";pl.u=0}}
     else{const k=Math.min(1,pl.u/GLIDE),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;setPos(pl.i+e);if(k>=1){pl.i++;pl.phase="hold";pl.u=0;setPos(pl.i);land()}}
@@ -953,6 +971,9 @@ $("mqNums").addEventListener("click",e=>{const b=e.target.closest("button[data-m
   $("mqNums").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
   $("mqP").textContent="Logged "+n+" of 3 for today."+(n===3?" All three, nice.":"");MQ.hideT=setTimeout(()=>{$("mealQ").hidden=true},1800)});
 $("mqLater").onclick=()=>{clearTimeout(MQ.hideT);$("mealQ").hidden=true};
+function fitMenu(){const dd=document.querySelector(".menu .dd");if(!dd||!$("menuDd").open)return;const r=dd.getBoundingClientRect(),dk=document.querySelector(".dock").getBoundingClientRect();
+  const bottom=document.body.classList.contains("clean")?innerHeight:Math.min(innerHeight,dk.top);dd.style.maxHeight=Math.max(160,bottom-r.top-10)+"px"}
+$("menuDd").addEventListener("toggle",fitMenu);addEventListener("resize",fitMenu);document.querySelectorAll(".menu details").forEach(d=>d!==$("menuDd")&&d.addEventListener("toggle",fitMenu));
 $("menuDd").addEventListener("toggle",()=>{if($("menuDd").open&&$("mealQ").hidden===false&&$("mqT").textContent==="Meal check-in")$("mealQ").hidden=true});
 $("mealNow").onclick=()=>{$("menuDd").open=false;openMealQ(true)};
 $("mqBtn").onclick=e=>{MQ.on=!MQ.on;e.currentTarget.setAttribute("aria-pressed",String(MQ.on));try{localStorage.setItem("hv-mealq",MQ.on?"on":"off")}catch(x){}if(!MQ.on)$("mealQ").hidden=true};
@@ -1340,23 +1361,28 @@ function runSkyLife(t,dt){dt=Math.min(dt,.05);const slow=RM?.35:1;
 function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
 /* the world below: a small made-up globe, seen as a half dome under the deck, with tiny cities drawn in light (not a real place). It changes each day; "New town below" in More rerolls it */
 const TOWN={g:new THREE.Group(),mats:[]};scene.add(TOWN.g);
-const GR=24,GC=new THREE.Vector3(0,-GR-15,0),GS=.05;/* globe radius and centre; GS shrinks the drawn buildings */
+const GR=72,GC=new THREE.Vector3(0,-GR-15,0),GS=.05;/* top stays 15 below the deck; the globe is big and only its top is in focus */
+const BOK={uPx:{value:800}},FOC0=10,FOC1=36;/* focus: sharp within FOC0 of the top, fully soft by FOC1 (world units over the curve) *//* globe radius and centre; GS shrinks the drawn buildings */
 {const oc=new THREE.Mesh(new THREE.CircleGeometry(14.4,96),new THREE.MeshBasicMaterial({colorWrite:false}));oc.rotation.x=-Math.PI/2;oc.position.y=-.03;oc.renderOrder=-5;scene.add(oc)}/* the deck hides what is under it */
 /* the globe itself: dark land lit by the same far sun as the planets, with a warm rim of air */
 {const tex=skyTex(256,128,(x,w,h)=>{const id=x.createImageData(w,h),D=id.data;for(let y=0;y<h;y++)for(let X=0;X<w;X++){const v=.5+.22*Math.sin(X*.07+Math.sin(y*.11)*2)+.18*Math.sin(y*.09+Math.sin(X*.05)*3)+(Math.random()-.5)*.08,o=(y*w+X)*4;D[o]=22+40*v;D[o+1]=20+30*v;D[o+2]=22+22*v;D[o+3]=255}x.putImageData(id,0,0)});
- const mat=new THREE.ShaderMaterial({uniforms:{map:{value:tex},sun:{value:SUN},atm:{value:new THREE.Color(0xff9a50).multiplyScalar(.14)},gain:{value:.22}},vertexShader:PV,fragmentShader:PF,fog:false});
- const ball=new THREE.Mesh(new THREE.SphereGeometry(GR,72,48),mat);ball.position.copy(GC);ball.renderOrder=-3;scene.add(ball);
- const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffa060,...ADD,fog:false}));halo.material.opacity=.05;halo.scale.set(GR*2.9,GR*2.9,1);halo.position.copy(GC);scene.add(halo)}
+ /* soft focus: the land texture blurs and dims away from the top, like a real globe seen close up */
+ const GF=PF.replace("uniform float gain;","uniform float gain;uniform vec2 uFoc;").replace("vec3 c=texture2D(map,vUv).rgb;","float fo=smoothstep(uFoc.x,uFoc.y,n.y);vec3 c=texture2D(map,vUv,(1.-fo)*5.).rgb*mix(.55,1.,fo);");
+ const mat=new THREE.ShaderMaterial({uniforms:{map:{value:tex},sun:{value:SUN},atm:{value:new THREE.Color(0xff9a50).multiplyScalar(.12)},gain:{value:.13},uFoc:{value:new THREE.Vector2(Math.cos(FOC1/GR),Math.cos(FOC0/GR))}},vertexShader:PV,fragmentShader:GF,fog:false});
+ {const sm=new THREE.ShaderMaterial({uniforms:{c:{value:new THREE.Color(0xff9a50)}},vertexShader:PV,fragmentShader:"uniform vec3 c;varying vec3 vN;varying vec3 vV;void main(){float k=-dot(normalize(vN),normalize(vV));gl_FragColor=vec4(c*smoothstep(0.,.32,k)*.13,1.);}",...ADD,side:THREE.BackSide,fog:false});
+  for(const k of [1.045]){const sh=new THREE.Mesh(new THREE.SphereGeometry(GR*k,96,64),sm);sh.position.copy(GC);sh.renderOrder=-2;scene.add(sh)}}
+ const ball=new THREE.Mesh(new THREE.SphereGeometry(GR,128,80),mat);ball.position.copy(GC);ball.renderOrder=-3;scene.add(ball);
+ const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffa060,...ADD,fog:false}));halo.material.opacity=.035;halo.scale.set(GR*2.7,GR*2.7,1);halo.position.copy(GC);scene.add(halo)}
 function seg(P,C,a,b,c){P.push(a.x,a.y,a.z,b.x,b.y,b.z);C.push(c[0],c[1],c[2],c[0],c[1],c[2])}
 /* lay a flat map onto the globe: distance from the middle becomes distance over the curve */
 const bendV=new THREE.Vector3();
 function bend(A){for(let i=0;i<A.length;i+=3){const x=A[i]*GS,y=A[i+1]*GS,z=A[i+2]*GS,rho=Math.hypot(x,z),ph=rho/GR,az=Math.atan2(z,x),sp=Math.sin(ph);
  bendV.set(sp*Math.cos(az),Math.cos(ph),sp*Math.sin(az)).multiplyScalar(GR+.04+y).add(GC);A[i]=bendV.x;A[i+1]=bendV.y;A[i+2]=bendV.z}return A}
 function buildTown(seed){TOWN.g.children.slice().forEach(o=>{TOWN.g.remove(o);o.geometry&&o.geometry.dispose()});TOWN.mats.forEach(m=>m.dispose());TOWN.mats=[];
- const R=rng(seed),LP=[],LC=[],WP=[],WC=[],TP=[],TC=[],V=(x,y,z)=>new THREE.Vector3(x,y,z),FAR=GR*1.45/GS;
+ const R=rng(seed),LP=[],LC=[],WP=[],WC=[],TP=[],TC=[],HB=[],HC=[],V=(x,y,z)=>new THREE.Vector3(x,y,z),FAR=GR*1.0/GS;
  const fade=r=>Math.max(.35,1-r/FAR*.6);
  const box=(cx,cz,yaw,w,d,h,rh,col,f,winN)=>{const c=Math.cos(yaw),s=Math.sin(yaw),P=(x,y,z)=>V(cx+x*c-z*s,y,cz+x*s+z*c);
-  const k=[[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]],wall=[.42*f,.32*f,.24*f],roof=col.map(v=>v*f);
+  const k=[[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]],wall=[.42*f,.32*f,.24*f],roof=col.map(v=>v*f);HB.push(cx,h*.6,cz);HC.push(roof[0]*.55,roof[1]*.45,roof[2]*.35);
   for(let i=0;i<4;i++){const [x0,z0]=k[i],[x1,z1]=k[(i+1)%4];seg(LP,LC,P(x0,h,z0),P(x1,h,z1),roof);seg(LP,LC,P(x0,0,z0),P(x0,h,z0),wall)}
   const r0=P(-w/2+.1,h+rh,0),r1=P(w/2-.1,h+rh,0);seg(LP,LC,r0,r1,roof);seg(LP,LC,P(-w/2,h,-d/2),r0,roof);seg(LP,LC,P(-w/2,h,d/2),r0,roof);seg(LP,LC,P(w/2,h,-d/2),r1,roof);seg(LP,LC,P(w/2,h,d/2),r1,roof);
   for(let i=0;i<winN;i++){const side=R()<.5?-1:1,p=P((R()-.5)*w*.8,.4+R()*(h-.6),side*d/2);WP.push(p.x,p.y,p.z);const warm=R()<.82;WC.push(f*(warm?1:.7),f*(warm?.72:.85),f*(warm?.36:1))}};
@@ -1369,12 +1395,12 @@ function buildTown(seed){TOWN.g.children.slice().forEach(o=>{TOWN.g.remove(o);o.
   const tx=cx+4.8*c,tz=cz+4.8*s;box(tx,tz,yaw,2.2,2.2,9,.0001,tile,f,6);const top=V(tx,17.5,tz),q=[[-1.1,-1.1],[1.1,-1.1],[1.1,1.1],[-1.1,1.1]];
   q.forEach(([x,z])=>seg(LP,LC,V(tx+x*c-z*s,9,tz+x*s+z*c),top,[.95*f,.5*f,.24*f]));TP.push(top.x,top.y+.3,top.z);TC.push(1,.8,.45)};
  /* cities: one big one and several smaller towns spread over the dome, joined by roads */
- const cities=[],nC=6+Math.floor(R()*4);
+ const cities=[],nC=9+Math.floor(R()*5);
  for(let i=0;i<nC;i++){const a=R()*Math.PI*2,r=(i===0?.18:.12+R()*.82)*FAR;cities.push({x:Math.cos(a)*r,z:Math.sin(a)*r,size:i===0?1:.35+R()*.5,r})}
  const road=(ax,az,bx,bz,c)=>{const n=24,bow=(R()-.5)*.25,nx=-(bz-az)*bow,nz=(bx-ax)*bow;let pv=null;for(let j=0;j<=n;j++){const u=j/n,k=Math.sin(u*Math.PI),p=V(ax+(bx-ax)*u+nx*k,0,az+(bz-az)*u+nz*k);if(pv)seg(LP,LC,pv,p,c);pv=p}};
  cities.forEach((A,i)=>{let best=null,bd=1e9;cities.forEach((B,j)=>{if(j===i)return;const d=Math.hypot(A.x-B.x,A.z-B.z);if(d<bd){bd=d;best=B}});if(best)road(A.x,A.z,best.x,best.z,[.2,.15,.1])});
  for(let i=1;i<cities.length;i+=2)road(cities[0].x,cities[0].z,cities[i].x,cities[i].z,[.15,.11,.08]);
- const total=COARSE?700:1200,sumS=cities.reduce((a,c)=>a+c.size,0);
+ const total=COARSE?800:1500,sumS=cities.reduce((a,c)=>a+c.size,0);
  cities.forEach((C0,ci)=>{const f=fade(C0.r),rad=26+C0.size*44,nH=Math.round(total*C0.size/sumS),streets=[];const ns=5+Math.floor(R()*4);for(let i=0;i<ns;i++)streets.push(R()*Math.PI*2);
   streets.forEach(a=>seg(LP,LC,V(C0.x,0,C0.z),V(C0.x+Math.cos(a)*rad,0,C0.z+Math.sin(a)*rad),[.22*f,.17*f,.12*f]));
   [.45,.8].forEach(k=>{let pv=null;for(let j=0;j<=40;j++){const a=j/40*Math.PI*2,p=V(C0.x+Math.cos(a)*rad*k,0,C0.z+Math.sin(a)*rad*k);if(pv)seg(LP,LC,pv,p,[.18*f,.14*f,.1*f]);pv=p}});
@@ -1385,14 +1411,22 @@ function buildTown(seed){TOWN.g.children.slice().forEach(o=>{TOWN.g.remove(o);o.
   if(C0.size>.8||R()<.3)gothic(C0.x+(R()-.5)*rad*.5,C0.z+(R()-.5)*rad*.5,R()*6,f*1.05)});
  /* scattered farm lights between the cities */
  for(let i=0;i<(COARSE?120:220);i++){const a=R()*Math.PI*2,r=R()*FAR;WP.push(Math.cos(a)*r,.5,Math.sin(a)*r);const k=fade(r)*.7;WC.push(k,.7*k,.35*k)}
+/* depth of field, see below */ const foc=(x,z)=>{const r=Math.hypot(x,z)*GS;return 1-Math.min(1,Math.max(0,(r-FOC0)/(FOC1-FOC0)))};
+ for(let i=0;i<LP.length;i+=6){const f0=foc((LP[i]+LP[i+3])/2,(LP[i+2]+LP[i+5])/2),k=.06+.94*f0*f0;for(let j=0;j<6;j++)LC[i+j]*=k}
  const mk=(P,C)=>{const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(bend(P),3));g.setAttribute("color",new THREE.Float32BufferAttribute(C,3));return g};
  const lm=new THREE.LineBasicMaterial({vertexColors:true,fog:false,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false});TOWN.mats.push(lm);TOWN.g.add(new THREE.LineSegments(mk(LP,LC),lm));
- const wm=new THREE.PointsMaterial({size:COARSE?1.8:1.5,sizeAttenuation:false,vertexColors:true,fog:false,transparent:true,opacity:.95,map:glowTex,blending:THREE.AdditiveBlending,depthWrite:false});TOWN.mats.push(wm);TOWN.win=wm;TOWN.g.add(new THREE.Points(mk(WP,WC),wm));
- const tm=new THREE.PointsMaterial({size:.22,sizeAttenuation:true,vertexColors:true,fog:false,transparent:true,opacity:.8,map:glowTex,blending:THREE.AdditiveBlending,depthWrite:false});TOWN.mats.push(tm);TOWN.g.add(new THREE.Points(mk(TP,TC),tm))}
+ /* depth of field: lines fade as they leave the focus, and every light becomes a soft disc that grows and dims the farther it sits from the top */
+ const BP=[],BC=[],BB=[],BS=[];const addB=(P,C,base,gain,onlySoft)=>{for(let i=0;i<P.length;i+=3){const b=1-foc(P[i],P[i+2]);if(onlySoft&&b<.12)continue;const g=onlySoft?gain*Math.min(1,(b-.12)/.35):gain;BP.push(P[i],P[i+1]+6,P[i+2]);BC.push(C[i]*g,C[i+1]*g,C[i+2]*g);BB.push(b);BS.push(base)}};
+ addB(WP,WC,.05,1,false);addB(TP,TC,.2,1,false);addB(HB,HC,.12,.6,true);
+ const bg=new THREE.BufferGeometry();bg.setAttribute("position",new THREE.Float32BufferAttribute(bend(BP),3));bg.setAttribute("color",new THREE.Float32BufferAttribute(BC,3));bg.setAttribute("aBlur",new THREE.Float32BufferAttribute(BB,1));bg.setAttribute("aBase",new THREE.Float32BufferAttribute(BS,1));
+ const bm=new THREE.ShaderMaterial({uniforms:{uPx:BOK.uPx,uOp:{value:.95}},vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+  vertexShader:"attribute float aBlur,aBase;uniform float uPx;varying vec3 vC;varying float vA,vB;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);float w=aBase+aBlur*aBlur*2.6;float px=clamp(w*uPx/max(1.,-mv.z),1.5,46.);gl_PointSize=px;vB=aBlur;vA=min(1.,pow(2.4/px,1.25)*.8);vC=color;gl_Position=projectionMatrix*mv;}",
+  fragmentShader:"uniform float uOp;varying vec3 vC;varying float vA,vB;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;float soft=smoothstep(.5,0.,d);float disc=smoothstep(.5,.38,d)*.8+.2*soft;float a=mix(soft*soft*1.6,disc,smoothstep(.2,.7,vB));gl_FragColor=vec4(vC*a*vA*uOp,1.);}"});
+ TOWN.mats.push(bm);TOWN.win=bm;const bp=new THREE.Points(bg,bm);bp.frustumCulled=false;TOWN.g.add(bp)}
 const daySeed=()=>{let h=7;for(const ch of new Date().toDateString())h=Math.imul(h^ch.charCodeAt(0),16777619);return h>>>0};
 buildTown(daySeed());
 {const b=document.getElementById("townBtn");if(b)b.onclick=()=>buildTown((Math.random()*4294967296)>>>0)}
-function runTown(t){if(TOWN.win)TOWN.win.opacity=.85+.12*Math.sin(t*.7)}
+function runTown(t){BOK.uPx.value=renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360));if(TOWN.win)TOWN.win.uniforms.uOp.value=.85+.12*Math.sin(t*.7)}
 /* tiny light buildings at each depot for the crews to visit: a domed chapel or a pointed tower, with lime tick marks */
 function lightHouse(S2,i){const P=[],C=[],V=(x,y,z)=>new THREE.Vector3(x,y,z),gold=[1,.72,.36],sc=new THREE.Color(S2.col),site=[sc.r,sc.g,sc.b];
  const add=(a,b,c)=>seg(P,C,a,b,c),ring=(y,r,n,c)=>{let pv=null;for(let j=0;j<=n;j++){const a=j/n*Math.PI*2,p=V(Math.cos(a)*r,y,Math.sin(a)*r);if(pv)add(pv,p,c);pv=p}};
@@ -1520,7 +1554,9 @@ const mMat=reg(new THREE.PointsMaterial({color:0xcfefff,size:.035,map:glowTex,..
 /* labels */
 const LB=[["core","Core",new THREE.Vector3(0,3.25,0)],["aurora","Aurora",new THREE.Vector3(-4.3,3.3,-1.8)],["sleep","Sleep ring",null],["activity","Activity ring",null],["fuel","Fuel moons",null],["grid","Platform",new THREE.Vector3(2.2,0,-3.2)],["vitals","Vitals",null],["exercise","Exercise days",new THREE.Vector3(0,.75,-4.05)],["flares","Glitch",null],["focus","Focus",new THREE.Vector3(3.6,4.4,1.2)],["motes","Motes",new THREE.Vector3(-3.4,2.6,1.6)]];
 const lblBox=document.getElementById("labels");const PRIMARY=new Set(["core","aurora","sleep","activity","grid"]);
-const LEL=LB.map(([g,t])=>{const b=document.createElement("button");b.type="button";b.className="lbl";b.textContent=t;b.dataset.g=g;b.onclick=e=>{e.stopPropagation();window.HV.select(g);flyToGroup(g)};lblBox.appendChild(b);return b});
+/* labels sit off to the side of what they name, joined by a thin leader line; short names when zoomed out, full names up close */
+const LSHORT={sleep:"Sleep",activity:"Activity",grid:"Floor",exercise:"Exercise",fuel:"Meals"};const LSVG=document.getElementById("lblLines"),LLN=[];
+const LEL=LB.map(([g,t])=>{const b=document.createElement("button");b.type="button";b.className="lbl";b.textContent=t;b.title=t;b.setAttribute("aria-label",t);b._full=t;b._txt=t;{const gg=document.createElementNS("http://www.w3.org/2000/svg","g"),ln=document.createElementNS("http://www.w3.org/2000/svg","line"),c=document.createElementNS("http://www.w3.org/2000/svg","circle");c.setAttribute("r","2.5");gg.append(ln,c);gg.style.display="none";LSVG.appendChild(gg);LLN.push({gg,ln,c})}b.dataset.g=g;b.onclick=e=>{e.stopPropagation();window.HV.select(g);flyToGroup(g)};lblBox.appendChild(b);return b});
 let showLbl=stage.clientWidth>=480;lblBox.hidden=!showLbl;document.getElementById("lblBtn").setAttribute("aria-pressed",showLbl);const tmpV=new THREE.Vector3();
 function labelPos(g,base){if(base)return tmpV.copy(base);
  if(g==="sleep"){tmpV.set(Math.cos(Math.PI*.15)*2.25,Math.sin(Math.PI*.15)*2.25,0);return sleepG.localToWorld(tmpV)}
@@ -1542,6 +1578,21 @@ function apply(p){lastP=p;for(const k of NUMK)T[k]=p[k];T.coreColor=col3(p.coreC
  const dk=JSON.stringify([p.exDone,p.exGoal,p.vitalsOk,p.vitalsTotal,p.meals]);if(dk!==apply.dk){apply.dk=dk;buildEx(p);buildVit(p);paintFuel(p)}glitch.visible=p.glitch;
  const fk=JSON.stringify(p.flares);if(fk!==apply.fk){apply.fk=fk;flareSrc=p.flares;flareAcc=flareSrc.map(()=>0)}}
 let flareSrc=[],flareAcc=[];
+const LORD=["core","aurora","sleep","activity","grid","fuel","vitals","exercise","flares","focus","motes"],cScr=new THREE.Vector3();
+function layoutLabels(){const w=stage.clientWidth,h=stage.clientHeight,narrow=w<520,far=camera.position.distanceTo(controls.target)>(narrow?7.5:9.5);
+ core.getWorldPosition(cScr).project(camera);const cx=(cScr.x*.5+.5)*w,cy=(-cScr.y*.5+.5)*h;const placed=[],L0=narrow?34:48;
+ const hit=r=>placed.some(q=>r.x<q.x+q.w+6&&r.x+r.w+6>q.x&&r.y<q.y+q.h+4&&r.y+r.h+4>q.y);
+ for(const g of LORD){const i=LB.findIndex(x=>x[0]===g);if(i<0)continue;const el=LEL[i],LN=LLN[i],base=LB[i][2];
+  const p=(PRIMARY.has(g)||g===sel||(g==="flares"&&glitch.visible))?labelPos(g,base):null;
+  const off=()=>{el.classList.add("hide");LN.gg.style.display="none"};if(!p){off();continue}p.project(camera);if(p.z>1||p.x<-1.1||p.x>1.1||p.y<-1.1||p.y>1.1){off();continue}
+  const short=far&&g!==sel,txt=short?(LSHORT[g]||el._full):el._full;if(el._txt!==txt){el.textContent=txt;el._txt=txt}el.classList.toggle("sm",far);el.classList.remove("hide");
+  const ax=(p.x*.5+.5)*w,ay=(-p.y*.5+.5)*h;let dx=ax-cx,dy=ay-cy,dl=Math.hypot(dx,dy);if(g==="core"||dl<12){dx=.8;dy=-1;dl=Math.hypot(dx,dy)}dx/=dl;dy/=dl;
+  const ew=el.offsetWidth,eh=el.offsetHeight;let best=null;
+  for(const L of [L0,L0+26,L0+52,L0+80,L0+110])for(const nud of [0,-1,1,-2,2]){const px=ax+dx*L,py=ay+dy*L+nud*(eh+4),r={x:dx<0?px-ew:px,y:py-eh/2,w:ew,h:eh};
+   if(r.x<4||r.x+ew>w-4||r.y<4||r.y+eh>h-4)continue;if(!hit(r)){best={r,px,py};break}}
+  if(!best){off();continue}
+  placed.push(best.r);el.style.transform="translate("+best.r.x.toFixed(1)+"px,"+best.r.y.toFixed(1)+"px)";
+  const ex=dx<0?best.r.x+ew:best.r.x,ey=best.py;LN.gg.style.display="";LN.ln.setAttribute("x1",ax.toFixed(1));LN.ln.setAttribute("y1",ay.toFixed(1));LN.ln.setAttribute("x2",ex.toFixed(1));LN.ln.setAttribute("y2",ey.toFixed(1));LN.c.setAttribute("cx",ax.toFixed(1));LN.c.setAttribute("cy",ay.toFixed(1));LN.gg.classList.toggle("on",g===sel)}}
 let sel=null;window.HV.onSel(g=>{sel=g;LEL.forEach(b=>b.classList.toggle("on",b.dataset.g===g))});
 window.HV.on(apply);
 
@@ -1737,7 +1788,7 @@ function frame(){
  for(const k in BOOST)BOOST[k]*=Math.exp(-dt*1.5);
  runFollow(dt);runFly(dt);controls.update();composer.render();sndTick(dt);
  /* labels */
- if(showLbl){const w=stage.clientWidth,h=stage.clientHeight;LB.forEach(([g,,base],i)=>{const el=LEL[i];const p=(PRIMARY.has(g)||g===sel||(g==="flares"&&glitch.visible))?labelPos(g,base):null;if(!p){el.classList.add("hide");return}p.project(camera);if(p.z>1||p.x<-1.1||p.x>1.1||p.y<-1.1||p.y>1.1){el.classList.add("hide");return}el.classList.remove("hide");el.style.transform="translate("+((p.x*.5+.5)*w).toFixed(1)+"px,"+((-p.y*.5+.5)*h).toFixed(1)+"px) translate(-50%,-50%)"})}
+ if(showLbl)layoutLabels();
  requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 }
