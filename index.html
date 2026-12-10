@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: calm instrument at night, precise, a little playful in motion; plain words in every box.
-   IDEA: a glass vitals chamber on a circuit platform: an energy core inside an aurora your day paints.
+   IDEA: a glass vitals chamber on a circuit platform: an energy core (a lattice of light dots in a slowly turning glass cube) inside an aurora your day paints.
    PICTURE: the chamber fills the whole screen; every readout lives in a bounded box or a dropdown on top of it.
    COLOUR and TYPE: deep night navy, cyan light, amber glass rims, mint for good, coral for low. Chakra Petch figures, Inter text.
    LAYOUT: built for the Fold first: cover screen upright (about 350 px wide) and the square inner screen; side panel only on wide desktops. */
@@ -421,7 +421,7 @@ const actNote=(o,unit,raw)=>o.why==="missing"?"no "+unit+" logged, so it uses yo
   const T=[];
   const cTxt=energy==null?"No data: no readiness or sleep score, so the core drifts off center, flickers and cycles through pale colors":hex(col).toUpperCase()+" for an estimated energy of "+Math.round(energy);
   T.push({id:"core",g:"core",name:"Core color",now:cTxt,sw:hex(col),
-    why:"The core runs coral when the estimate is low, amber and gold in the middle, cyan from 75 and mint near 100. The estimate is a weighted mix of the numbers below; missing ones are left out and the rest re-weighted, so a gap never counts as a low score. A day with no scores at all doesn't go dark: the core and aurora wander and flicker in pale colors to show the data is missing, not low.",
+    why:"The core is a lattice of light dots held in a slowly turning glass cube. Its middle dots take the core color, which runs coral when the estimate is low, amber and gold in the middle, cyan from 75 and mint near 100. The estimate is a weighted mix of the numbers below; missing ones are left out and the rest re-weighted, so a gap never counts as a low score. The warmer red and amber dots at the top and bottom of the lattice, and the cube itself, are styling only and don't carry a number. A day with no scores at all doesn't go dark: the core and aurora wander and flicker in pale colors to show the data is missing, not low.",
     drivers:comps.map(c=>c.src),mix:comps.map(c=>({k:c.k,v:c.v,w:c.w/(tw||1)}))});
   const sg=x=>(x>=0?"+":"\u2212")+Math.abs(x).toFixed(1);
   if(pull.length)T.push({id:"pull",g:"core",name:"What lifts or drags the estimate",now:pull.slice().sort((a,b)=>b.pts-a.pts).map(x=>x.k+" "+sg(x.pts)).join(", ")+" from a middle mark of 70, giving "+Math.round(energy),
@@ -1421,11 +1421,29 @@ const core=new THREE.Group();core.position.y=1.9;scene.add(core);
 const coreU={uColor:{value:new THREE.Color()},uInt:{value:1}};
 const coreMat=new THREE.ShaderMaterial({uniforms:coreU,...ADD,vertexShader:"varying vec3 vN;varying vec3 vV;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}",
  fragmentShader:"uniform vec3 uColor;uniform float uInt;varying vec3 vN;varying vec3 vV;void main(){float f=pow(1.-abs(dot(vN,vV)),2.2);vec3 c=uColor*(.28+f*1.7)+vec3(1.)*pow(1.-f,6.)*.06;gl_FragColor=vec4(c*uInt,1.);}"});
-const coreBall=new THREE.Mesh(new THREE.SphereGeometry(.6,48,32),coreMat);core.add(coreBall);
+/* the core is now a lattice of light dots (tilted onto a corner, slowly turning) inside a glass cube that circles around it. coreBall stays as an invisible tap target. */
+const coreBall=new THREE.Mesh(new THREE.SphereGeometry(.6,24,16),coreMat);coreMat.visible=false;core.add(coreBall);
 const shellMat=reg(new THREE.LineBasicMaterial({color:0xffffff,...ADD}),.55,"core");
-const shell=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(.95,1)),shellMat);core.add(shell);
-const shell2=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.OctahedronGeometry(1.25,0)),reg(new THREE.LineBasicMaterial({color:0xffffff,...ADD}),.25,"core"));core.add(shell2);
-const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffffff,...ADD}));reg(halo.material,.2,"core");halo.scale.set(2.8,2.8,1);core.add(halo);
+const shell=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(.95,1)),shellMat);shell.visible=false;core.add(shell);
+const shell2=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.OctahedronGeometry(1.25,0)),reg(new THREE.LineBasicMaterial({color:0xffffff,...ADD}),.25,"core"));shell2.visible=false;core.add(shell2);
+const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffffff,...ADD}));reg(halo.material,.06,"core");halo.scale.set(2.2,2.2,1);core.add(halo);
+const LAT_SP=.13,LAT_R=LAT_SP*4.25;
+const latSpin=new THREE.Group();core.add(latSpin);const latG=new THREE.Group();latG.rotation.set(Math.atan(1/Math.SQRT2),0,Math.PI/4);latSpin.add(latG);
+const LATU={uColor:coreU.uColor,uInt:coreU.uInt,uTime:{value:0},uPx:{value:400},uR:{value:LAT_R},uSize:{value:.052}};
+{const P=[],SD=[];for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)for(let k=-3;k<=3;k++){if(Math.abs(i)+Math.abs(j)+Math.abs(k)>6)continue;P.push(i*LAT_SP,j*LAT_SP,k*LAT_SP);SD.push(Math.random())}
+ const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(P,3));g.setAttribute("aSeed",new THREE.Float32BufferAttribute(SD,1));
+ const m=new THREE.ShaderMaterial({uniforms:LATU,...ADD,
+  vertexShader:"attribute float aSeed;uniform float uTime,uPx,uR,uSize,uInt;uniform vec3 uColor;varying vec3 vC;varying float vA;void main(){vec4 wp=modelMatrix*vec4(position,1.);vec3 cw=(modelMatrix*vec4(0.,0.,0.,1.)).xyz;float s=length(modelMatrix[0].xyz);float yn=(wp.y-cw.y)/(uR*s);float rn=length(position)/uR;float w=smoothstep(.28,.78,abs(yn));vec3 warm=yn>0.?vec3(1.,.3,.24):vec3(1.,.62,.22);vC=mix(uColor*1.2+vec3(.04,.05,.08),warm,w*.9);float tw=.78+.22*sin(uTime*2.1+aSeed*6.283);float rip=.5+.5*sin(uTime*1.6-rn*5.);vA=(.45+.55*smoothstep(0.,.75,rn))*tw*(.8+.2*rip);vec4 mv=viewMatrix*wp;float far=smoothstep(4.,13.,-mv.z);vA*=1.+.9*far;gl_PointSize=max(1.5+1.2*far,uSize*s*(.55+.45*smoothstep(0.,.8,rn))*(.85+.25*rip)*uPx/max(.1,-mv.z));gl_Position=projectionMatrix*mv;}",
+  fragmentShader:"uniform float uInt;varying vec3 vC;varying float vA;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;float a=smoothstep(.5,.1,d);float hot=smoothstep(.2,0.,d);gl_FragColor=vec4((vC*a*1.25+vec3(1.)*hot*.3)*vA*uInt*.6,a);}"});
+ const pts=new THREE.Points(g,m);pts.frustumCulled=false;latG.add(pts)}
+/* glass cube: soft faces brighter toward their edges, crisp outer edges plus an inset edge for the thickness of the glass */
+const cubeG=new THREE.Group();cubeG.position.y=1.9;cubeG.rotation.set(.32,0,.22);scene.add(cubeG);const cubeSpin=new THREE.Group();cubeG.add(cubeSpin);
+const glassTex=(()=>{const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d");const im=x.createImageData(128,128);for(let j=0;j<128;j++)for(let i=0;i<128;i++){const u=Math.abs(i/63.5-1),v=Math.abs(j/63.5-1),e=Math.max(u,v);const a=.06+.94*Math.pow(e,9)+.18*Math.max(0,1-Math.hypot(u+.35,v-.45)*1.6);const o=(j*128+i)*4;im.data[o]=im.data[o+1]=im.data[o+2]=255;im.data[o+3]=Math.min(255,a*255)}x.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t})();
+const glassM=reg(new THREE.MeshBasicMaterial({map:glassTex,color:0xffffff,side:THREE.DoubleSide,...ADD}),.08,"core");
+const cubeBox=new THREE.BoxGeometry(2,2,2);cubeSpin.add(new THREE.Mesh(cubeBox,glassM));
+const glassE=reg(new THREE.LineBasicMaterial({color:0xffffff,...ADD}),.4,"core");cubeSpin.add(new THREE.LineSegments(new THREE.EdgesGeometry(cubeBox),glassE));
+const glassE2=reg(new THREE.LineBasicMaterial({color:0xffffff,...ADD}),.2,"core");{const l=new THREE.LineSegments(new THREE.EdgesGeometry(cubeBox),glassE2);l.scale.setScalar(.93);cubeSpin.add(l)}
+const glassCol=new THREE.Color(),WHITE3=new THREE.Color(1,1,1);
 
 /* aurora curtains */
 const AU={uTime:{value:0},uH:{value:2},uSpeed:{value:.4},uTurb:{value:0},uInt:{value:.8},uFocus:{value:.3},uA:{value:new THREE.Color()},uB:{value:new THREE.Color()},uDim:{value:1}};
@@ -1679,7 +1697,9 @@ function frame(){
   /* core */
   const bpm=C.pulseBpm;beatT=(beatT+dt*bpm/60)%1;let pulse=beat(beatT)*C.pulseAmp*(RM?.3:1);if(C.flicker>.5)pulse*=.6+.4*Math.random();
   const sc=C.coreScale*(1+pulse);core.scale.setScalar(sc);coreU.uColor.value.copy(C.coreColor);coreU.uInt.value=(.62+pulse*2.6)*(sel&&sel!=="core"&&sel!=="focus"?.35:1);
-  shellMat.color.copy(C.coreColor);shell.rotation.y+=dt*.25;shell.rotation.x+=dt*.1;shell2.rotation.y-=dt*.12;halo.material.color.copy(C.coreColor);
+  shellMat.color.copy(C.coreColor);halo.material.color.copy(C.coreColor);
+  {const rm=RM?.3:1;latSpin.rotation.y+=dt*.16*rm;latSpin.rotation.x=.12*Math.sin(t*.13);LATU.uTime.value=t;LATU.uPx.value=renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360));
+   cubeSpin.rotation.y-=dt*.09*rm;cubeG.rotation.x=.32+.08*Math.sin(t*.11);cubeG.rotation.z=.22+.06*Math.sin(t*.09+1);cubeG.scale.setScalar(.8+.13*(C.coreScale-.72)/.66);}
   core.children.forEach(o=>{if(o.material&&o.material.color&&o!==shell&&o!==halo&&o.material!==coreMat)o.material.color.copy(C.coreColor)});
   /* aurora */
   AU.uTime.value=t;AU.uH.value=C.auroraH;AU.uSpeed.value=C.auroraSpeed;AU.uTurb.value=C.auroraTurb;AU.uInt.value=C.auroraInt;AU.uFocus.value=C.focus;AU.uA.value.copy(C.coreColor);AU.uB.value.copy(C.auroraB);AU.uDim.value=sel&&sel!=="aurora"&&sel!=="focus"?.3:1;
@@ -1689,6 +1709,7 @@ function frame(){
    if(M.core){const f=1-(1-flick(t,1))*rf*.7;coreU.uColor.value.copy(ghostC);coreU.uInt.value*=f*.75;shellMat.color.copy(ghostC);halo.material.color.copy(ghostC);
     AU.uA.value.copy(ghostC);AU.uB.value.copy(ghostC2);AU.uInt.value*=.55+.35*flick(t,2)*rf+(1-rf)*.35;core.position.x=.22*Math.sin(t*.53)*rf;core.position.z=.16*Math.sin(t*.41+1)*rf;core.position.y=1.9+.12*Math.sin(t*.67)*rf}
    else{core.position.set(0,1.9,0)}
+   cubeG.position.copy(core.position);glassCol.copy(coreU.uColor.value).lerp(WHITE3,.55);glassM.color.copy(glassCol);glassE.color.copy(glassCol);glassE2.color.copy(coreU.uColor.value);
    for(const g of ["sleep","activity"])TRK[g].forEach((m,i)=>{if(!m)return;if(M[g])m.material.color.copy(ghostC).offsetHSL(i*.2,0,0);else m.material.color.set(0x1d3a5f)});
    if(M.fuel)moons.forEach((m,i)=>m.material.color.copy(ghostC).offsetHSL(i*.12,0,0));
    if(M.vitals)vitList.forEach((m,i)=>m.material.color.copy(ghostC2).offsetHSL(i*.08,0,0));
